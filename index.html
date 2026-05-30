@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PET Club Stock</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #f5f0eb; --card: #ffffff; --primary: #2d6a4f; --primary-light: #40916c;
+    --accent: #f4a261; --danger: #e76f51; --text: #1b1b1b; --muted: #888;
+    --border: #e8e0d8; --shadow: 0 2px 12px rgba(0,0,0,0.08); --radius: 16px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .header { background: var(--primary); color: white; padding: 18px 20px 14px; position: sticky; top: 0; z-index: 100; }
+  .header-top { display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .user-btn { background: rgba(255,255,255,0.15); border: none; color: white; padding: 6px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; }
+  .search-bar { margin-top: 12px; position: relative; }
+  .search-bar input { width: 100%; padding: 10px 16px 10px 38px; border-radius: 12px; border: none; background: rgba(255,255,255,0.15); color: white; font-size: 14px; outline: none; }
+  .search-bar input::placeholder { color: rgba(255,255,255,0.6); }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 15px; }
+  .sync-status { font-size: 11px; color: rgba(255,255,255,0.7); display: flex; align-items: center; margin-top: 4px; }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #4caf50; display: inline-block; margin-right: 6px; }
+  .sync-dot.syncing { background: var(--accent); animation: pulse 1s infinite; }
+  .sync-dot.error { background: var(--danger); }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+  .tabs { display: flex; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 110px; z-index: 99; }
+  .tab { flex: 1; padding: 12px; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; transition: all .2s; }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .filter-bar { display: flex; gap: 8px; padding: 14px 16px; overflow-x: auto; }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .chip { padding: 6px 14px; border-radius: 20px; border: 1.5px solid var(--border); background: white; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: all .2s; }
+  .chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .content { padding: 0 16px 100px; }
+  .section-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin: 16px 0 8px; }
+  .product-card { background: var(--card); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 14px; cursor: pointer; transition: transform .15s; }
+  .product-card:active { transform: scale(.98); }
+  .product-emoji { font-size: 22px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; flex-shrink: 0; }
+  .product-info { flex: 1; min-width: 0; }
+  .product-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .product-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .quick-ctrl { display: flex; align-items: center; gap: 8px; }
+  .ctrl-btn { width: 32px; height: 32px; border-radius: 50%; border: none; font-size: 18px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+  .ctrl-btn.minus { background: #ffeee8; color: var(--danger); }
+  .ctrl-btn.plus { background: #e8f5ee; color: var(--primary); }
+  .ctrl-btn:active { transform: scale(.9); }
+  .ctrl-num { font-size: 18px; font-weight: 700; min-width: 26px; text-align: center; }
+  .num-zero { color: var(--danger); }
+  .num-low { color: var(--accent); }
+  .num-ok { color: var(--primary); }
+  .fab { position: fixed; bottom: 28px; right: 20px; width: 56px; height: 56px; border-radius: 50%; background: var(--primary); color: white; border: none; font-size: 26px; box-shadow: 0 4px 16px rgba(45,106,79,.4); cursor: pointer; z-index: 200; display: flex; align-items: center; justify-content: center; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 24px 24px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; animation: slideUp .3s ease; }
+  @keyframes slideUp { from{transform:translateY(100%)}to{transform:translateY(0)} }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; display: block; }
+  .form-input { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 15px; outline: none; }
+  .form-input:focus { border-color: var(--primary); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cat-toggle { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cat-opt { padding: 8px 14px; border: 1.5px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .2s; }
+  .cat-opt.active { border-color: var(--primary); background: #e8f5ee; color: var(--primary); font-weight: 700; }
+  .btn-primary { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .btn-secondary { width: 100%; padding: 15px; background: var(--bg); color: var(--text); border: none; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .detail-header { display: flex; gap: 14px; align-items: center; margin-bottom: 20px; }
+  .detail-emoji { font-size: 44px; }
+  .detail-name { font-size: 19px; font-weight: 700; }
+  .detail-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .stock-control { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border-radius: 16px; padding: 16px 20px; margin: 16px 0; }
+  .stock-control-label { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .stock-big-ctrl { display: flex; align-items: center; gap: 20px; }
+  .big-btn { width: 44px; height: 44px; border-radius: 50%; border: none; font-size: 22px; font-weight: 700; cursor: pointer; }
+  .big-btn.minus { background: #ffeee8; color: var(--danger); }
+  .big-btn.plus { background: #e8f5ee; color: var(--primary); }
+  .big-num { font-size: 36px; font-weight: 800; min-width: 50px; text-align: center; }
+  .delete-btn { width: 100%; padding: 14px; background: #fff0ed; color: var(--danger); border: 1.5px solid #ffd5cc; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .history-card { background: white; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow); display: flex; gap: 12px; align-items: center; }
+  .history-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .history-icon.add{background:#e8f5ee} .history-icon.remove{background:#ffeee8} .history-icon.new{background:#e8f0ff} .history-icon.del{background:#fff0ed}
+  .history-info { flex: 1; }
+  .history-action { font-size: 14px; font-weight: 600; }
+  .history-detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .history-time { font-size: 11px; color: var(--muted); text-align: right; flex-shrink: 0; }
+  .user-option { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; cursor: pointer; margin-bottom: 8px; border: 2px solid var(--border); }
+  .user-option.selected { border-color: var(--primary); background: #e8f5ee; }
+  .user-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: white; }
+  .user-name { font-size: 16px; font-weight: 600; }
+  .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1b1b1b; color: white; padding: 12px 20px; border-radius: 12px; font-size: 14px; font-weight: 500; opacity: 0; transition: all .3s; z-index: 500; white-space: nowrap; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-text { font-size: 16px; font-weight: 600; }
+  .empty-sub { font-size: 13px; margin-top: 6px; }
+  .loading { text-align: center; padding: 40px; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="logo">🐾 PET <span>Club</span></div>
+      <div class="sync-status"><span class="sync-dot" id="syncDot"></span><span id="syncText">Cargando...</span></div>
+    </div>
+    <button class="user-btn" onclick="openUserModal()">👤 <span id="currentUserName">Dani</span></button>
+  </div>
+  <div class="search-bar">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Buscar producto..." oninput="renderProducts()">
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('stock',this)">📦 Stock</div>
+  <div class="tab" onclick="switchTab('historial',this)">📋 Historial</div>
+</div>
+
+<div class="filter-bar" id="filterBar">
+  <div class="chip active" onclick="setFilter('todos',this)">Todos</div>
+  <div class="chip" onclick="setFilter('perros',this)">🐶 Perros</div>
+  <div class="chip" onclick="setFilter('gatos',this)">🐱 Gatos</div>
+  <div class="chip" onclick="setFilter('humedo',this)">🥫 Húmedo</div>
+  <div class="chip" onclick="setFilter('arena',this)">🪣 Arena</div>
+  <div class="chip" onclick="setFilter('otros',this)">💊 Otros</div>
+  <div class="chip" onclick="setFilter('agotado',this)">⚠️ Sin stock</div>
+</div>
+
+<div class="content" id="contentArea"><div class="loading">⏳ Cargando productos...</div></div>
+<button class="fab" onclick="openAddModal()">＋</button>
+<div class="toast" id="toast"></div>
+
+<!-- USER MODAL -->
+<div class="modal-overlay" id="userModal" onclick="closeModalIfOverlay(event,'userModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">¿Quién sos?</div>
+    <div id="userOptions"></div>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="addModal" onclick="closeModalIfOverlay(event,'addModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">➕ Nuevo producto</div>
+    <div class="form-group">
+      <label class="form-label">Nombre</label>
+      <input class="form-input" id="newNombre" placeholder="Ej: Combo Rex 25+7kg" type="text">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Presentación</label>
+        <input class="form-input" id="newPres" placeholder="25+7 kg" type="text">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cantidad</label>
+        <input class="form-input" id="newStock" placeholder="1" type="number" value="1">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Categoría</label>
+      <div class="cat-toggle" id="catToggle">
+        <div class="cat-opt active" onclick="selectCat(this,'perros')">🐶 Perros</div>
+        <div class="cat-opt" onclick="selectCat(this,'gatos')">🐱 Gatos</div>
+        <div class="cat-opt" onclick="selectCat(this,'humedo')">🥫 Húmedo</div>
+        <div class="cat-opt" onclick="selectCat(this,'arena')">🪣 Arena</div>
+        <div class="cat-opt" onclick="selectCat(this,'otros')">💊 Otros</div>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="addProduct()">Guardar producto</button>
+    <button class="btn-secondary" onclick="closeModal('addModal')">Cancelar</button>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detailModal" onclick="closeModalIfOverlay(event,'detailModal')">
+  <div class="modal" id="detailContent"></div>
+</div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxA9N4VyXrT0wc2eSxOxvMMfm6U05tDN8JQaPfHuCmtOIaUaz4i55YKdVKxpNxEt6j8/exec';
+
+const CAT_MAP = {
+  'ALIMENTO PERROS': {key:'perros', emoji:'🐶', bg:'#e8f4fa'},
+  'ALIMENTO GATOS':  {key:'gatos',  emoji:'🐱', bg:'#f3e8ff'},
+  'SOBRES':          {key:'humedo', emoji:'🥫', bg:'#fff8e8'},
+  'HÚMEDO':          {key:'humedo', emoji:'🥫', bg:'#fff8e8'},
+  'ARENA':           {key:'arena',  emoji:'🪣', bg:'#f0f0f0'},
+  'ANTIPARASITARIOS':{key:'otros',  emoji:'💊', bg:'#ffe8f0'},
+  'ACCESORIOS':      {key:'otros',  emoji:'💊', bg:'#ffe8f0'},
+};
+
+const USERS = [
+  {id:'dani',  name:'Dani',  emoji:'👨', color:'#2d6a4f'},
+  {id:'santi', name:'Santi', emoji:'👦', color:'#f4a261'},
+  {id:'lu',    name:'Lu',    emoji:'👩', color:'#c77dff'},
+];
+
+let products = [], history = [], currentUser = USERS[0];
+let currentFilter = 'todos', currentTab = 'stock', newProductCat = 'perros';
+
+window.onload = () => {
+  history = JSON.parse(localStorage.getItem('petclub_history') || '[]');
+  renderUsers();
+  fetchSheet();
+};
+
+async function fetchSheet() {
+  setSync('syncing', 'Sincronizando...');
+  try {
+    const res = await fetch(SCRIPT_URL);
+    const rows = await res.json();
+    products = parseSheet(rows);
+    setSync('ok', 'Sincronizado ✓');
+    renderProducts();
+  } catch(e) {
+    setSync('error', 'Error de conexión');
+    document.getElementById('contentArea').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-text">No se pudo conectar</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+}
+
+function parseSheet(rows) {
+  const result = [];
+  let currentCat = {key:'otros', emoji:'📦', bg:'#f0f0f0', label:'Otros'};
+  rows.forEach((row, i) => {
+    const cell = (row[0] || '').toString().trim();
+    if (!cell || cell === 'Producto') return;
+    // detect category rows: no cantidad or cantidad is non-numeric
+    const qty = row[2];
+    const isCat = !qty || isNaN(parseInt(qty));
+    if (isCat && !row[1]) {
+      // find matching category
+      for (const [k, v] of Object.entries(CAT_MAP)) {
+        if (cell.toUpperCase().includes(k)) {
+          currentCat = {...v, label: cell};
+          return;
+        }
+      }
+      return;
+    }
+    if (isCat) return; // skip header/total rows
+    result.push({
+      rowIndex: i + 1,
+      nombre: cell,
+      presentacion: (row[1] || '—').toString(),
+      cantidad: parseInt(qty) || 0,
+      cat: currentCat,
+    });
+  });
+  return result;
+}
+
+async function writeStock(rowIndex, value) {
+  try {
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({row: rowIndex, value})
+    });
+    setSync('ok', 'Guardado ✓');
+  } catch(e) {
+    setSync('error', 'Error al guardar');
+  }
+}
+
+function renderProducts() {
+  if (currentTab !== 'stock') return;
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = products.filter(p => {
+    const mCat = currentFilter === 'todos' || p.cat.key === currentFilter || (currentFilter === 'agotado' && p.cantidad === 0);
+    const mQ = !q || p.nombre.toLowerCase().includes(q) || p.presentacion.toLowerCase().includes(q);
+    return mCat && mQ;
+  });
+  if (!filtered.length) {
+    document.getElementById('contentArea').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">Sin resultados</div></div>`;
+    return;
+  }
+  const groups = {};
+  filtered.forEach(p => {
+    const k = p.cat.label;
+    if (!groups[k]) groups[k] = {info: p.cat, items: []};
+    groups[k].items.push(p);
+  });
+  let html = '';
+  for (const [label, g] of Object.entries(groups)) {
+    html += `<div class="section-title">${label}</div>`;
+    g.items.forEach(p => {
+      const nc = p.cantidad === 0 ? 'num-zero' : p.cantidad <= 1 ? 'num-low' : 'num-ok';
+      html += `
+        <div class="product-card" onclick="openDetail(${p.rowIndex})">
+          <div class="product-emoji" style="background:${g.info.bg}">${g.info.emoji}</div>
+          <div class="product-info">
+            <div class="product-name">${p.nombre}</div>
+            <div class="product-meta">${p.presentacion}</div>
+          </div>
+          <div class="quick-ctrl" onclick="event.stopPropagation()">
+            <button class="ctrl-btn minus" onclick="changeStock(${p.rowIndex},-1)">−</button>
+            <span class="ctrl-num ${nc}" id="qty-${p.rowIndex}">${p.cantidad}</span>
+            <button class="ctrl-btn plus" onclick="changeStock(${p.rowIndex},+1)">+</button>
+          </div>
+        </div>`;
+    });
+  }
+  document.getElementById('contentArea').innerHTML = html;
+}
+
+function renderHistory() {
+  if (currentTab !== 'historial') return;
+  const icons = {add:'➕',remove:'➖',new:'🆕',del:'🗑️'};
+  if (!history.length) {
+    document.getElementById('contentArea').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">Sin movimientos aún</div></div>`;
+    return;
+  }
+  document.getElementById('contentArea').innerHTML = [...history].reverse().map(h => `
+    <div class="history-card">
+      <div class="history-icon ${h.type}">${icons[h.type]||'•'}</div>
+      <div class="history-info">
+        <div class="history-action">${h.action}</div>
+        <div class="history-detail">${h.user} · ${h.product}</div>
+      </div>
+      <div class="history-time">${h.time}</div>
+    </div>`).join('');
+}
+
+async function changeStock(rowIndex, delta) {
+  const p = products.find(x => x.rowIndex === rowIndex);
+  if (!p) return;
+  const prev = p.cantidad;
+  p.cantidad = Math.max(0, p.cantidad + delta);
+  if (p.cantidad === prev) return;
+  updateQtyUI(rowIndex, p.cantidad);
+  logHistory(delta > 0 ? 'add' : 'remove', delta > 0 ? `+${delta} unidad` : `${delta} unidad`, p.nombre);
+  showToast(delta > 0 ? `+1 · ${p.nombre}` : `-1 · ${p.nombre}`);
+  setSync('syncing', 'Guardando...');
+  await writeStock(rowIndex, p.cantidad);
+}
+
+function updateQtyUI(rowIndex, qty) {
+  const el = document.getElementById(`qty-${rowIndex}`);
+  if (el) { el.textContent = qty; el.className = 'ctrl-num ' + (qty===0?'num-zero':qty<=1?'num-low':'num-ok'); }
+  const el2 = document.getElementById('detailQty');
+  if (el2) { el2.textContent = qty; el2.className = 'big-num ' + (qty===0?'num-zero':qty<=1?'num-low':'num-ok'); }
+}
+
+function addProduct() {
+  const nombre = document.getElementById('newNombre').value.trim();
+  if (!nombre) { showToast('⚠️ Ingresá el nombre'); return; }
+  const pres = document.getElementById('newPres').value.trim() || '—';
+  const qty  = parseInt(document.getElementById('newStock').value) || 0;
+  const catInfo = Object.values(CAT_MAP).find(v => v.key === newProductCat) || {emoji:'📦', bg:'#f0f0f0'};
+  products.push({rowIndex: Date.now()%100000+2000, nombre, presentacion: pres, cantidad: qty, cat:{...catInfo, key:newProductCat, label:newProductCat}});
+  logHistory('new','Producto nuevo', nombre);
+  closeModal('addModal');
+  renderProducts();
+  showToast(`✅ ${nombre} agregado`);
+  document.getElementById('newNombre').value='';
+  document.getElementById('newPres').value='';
+  document.getElementById('newStock').value='1';
+}
+
+function deleteProduct(rowIndex) {
+  const p = products.find(x => x.rowIndex === rowIndex);
+  if (!p || !confirm(`¿Eliminar "${p.nombre}"?`)) return;
+  logHistory('del','Producto eliminado', p.nombre);
+  products = products.filter(x => x.rowIndex !== rowIndex);
+  closeModal('detailModal');
+  renderProducts();
+  showToast(`🗑️ ${p.nombre} eliminado`);
+}
+
+function logHistory(type, action, productName) {
+  const now = new Date();
+  history.push({ type, action, product: productName, user: currentUser.name,
+    time: now.toLocaleTimeString('es-UY',{hour:'2-digit',minute:'2-digit'}) + ' ' +
+          now.toLocaleDateString('es-UY',{day:'2-digit',month:'2-digit'}) });
+  localStorage.setItem('petclub_history', JSON.stringify(history));
+}
+
+function openDetail(rowIndex) {
+  const p = products.find(x => x.rowIndex === rowIndex);
+  if (!p) return;
+  const nc = p.cantidad===0?'num-zero':p.cantidad<=1?'num-low':'num-ok';
+  document.getElementById('detailContent').innerHTML = `
+    <div class="modal-handle"></div>
+    <div class="detail-header">
+      <div class="detail-emoji">${p.cat.emoji}</div>
+      <div><div class="detail-name">${p.nombre}</div><div class="detail-sub">${p.presentacion}</div></div>
+    </div>
+    <div class="stock-control">
+      <div class="stock-control-label">Cantidad en stock</div>
+      <div class="stock-big-ctrl">
+        <button class="big-btn minus" onclick="changeStock(${rowIndex},-1)">−</button>
+        <span class="big-num ${nc}" id="detailQty">${p.cantidad}</span>
+        <button class="big-btn plus" onclick="changeStock(${rowIndex},+1)">+</button>
+      </div>
+    </div>
+    <button class="delete-btn" onclick="deleteProduct(${rowIndex})">🗑️ Eliminar producto</button>
+    <button class="btn-secondary" onclick="closeModal('detailModal')">Cerrar</button>`;
+  document.getElementById('detailModal').classList.add('open');
+}
+
+function openAddModal()  { document.getElementById('addModal').classList.add('open'); }
+function openUserModal() { renderUsers(); document.getElementById('userModal').classList.add('open'); }
+function closeModal(id)  { document.getElementById(id).classList.remove('open'); }
+function closeModalIfOverlay(e,id) { if(e.target===document.getElementById(id)) closeModal(id); }
+
+function renderUsers() {
+  document.getElementById('userOptions').innerHTML = USERS.map(u => `
+    <div class="user-option ${u.id===currentUser.id?'selected':''}" onclick="selectUser('${u.id}')">
+      <div class="user-avatar" style="background:${u.color}">${u.emoji}</div>
+      <div class="user-name">${u.name}</div>
+    </div>`).join('');
+}
+
+function selectUser(id) {
+  currentUser = USERS.find(u => u.id === id);
+  document.getElementById('currentUserName').textContent = currentUser.name;
+  closeModal('userModal');
+  showToast(`👋 Hola, ${currentUser.name}!`);
+}
+
+function selectCat(el, cat) {
+  newProductCat = cat;
+  document.querySelectorAll('.cat-opt').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('filterBar').style.display = tab==='stock'?'flex':'none';
+  tab==='stock' ? renderProducts() : renderHistory();
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderProducts();
+}
+
+function setSync(state, text) {
+  document.getElementById('syncDot').className = 'sync-dot'+(state==='syncing'?' syncing':state==='error'?' error':'');
+  document.getElementById('syncText').textContent = text;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+</script>
+</body>
+</html>
